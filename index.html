@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tattoo Try-On</title>
+<style>
+  body{font-family:sans-serif;margin:0;padding:12px;background:#111;color:#fff}
+  canvas{width:100%;touch-action:none;background:#222;border-radius:8px}
+  label{display:block;margin:10px 0}
+  button,input[type=text]{padding:12px;font-size:16px;width:100%;box-sizing:border-box;margin:4px 0}
+  input[type=range]{width:100%}
+</style>
+</head>
+<body>
+<h2>Tattoo Try-On</h2>
+
+<label>1. Pick a photo
+  <input type="file" id="photoFile" accept="image/*">
+</label>
+<label>2. Type a name or word
+  <input type="text" id="txt" placeholder="Your text here">
+</label>
+<label>Or pick a tattoo design image
+  <input type="file" id="designFile" accept="image/*">
+</label>
+
+<canvas id="c" width="600" height="800"></canvas>
+
+<label>Size <input type="range" id="size" min="50" max="600" value="250"></label>
+<label>Tilt <input type="range" id="rot" min="-180" max="180" value="0"></label>
+<label>Fade <input type="range" id="fade" min="10" max="100" value="80"></label>
+<button id="save">Save picture</button>
+
+<script>
+const c = document.getElementById('c');
+const g = c.getContext('2d');
+let pic = null, tat = null;
+let px = 300, py = 400;
+
+function loadImg(file, done){
+  const i = new Image();
+  i.onload = () => done(i);
+  i.src = URL.createObjectURL(file);
+}
+
+function draw(){
+  g.clearRect(0, 0, c.width, c.height);
+  if (pic) g.drawImage(pic, 0, 0, c.width, c.height);
+  if (tat){
+    const w = +document.getElementById('size').value;
+    const h = w * tat.height / tat.width;
+    g.save();
+    g.translate(px, py);
+    g.rotate(+document.getElementById('rot').value * Math.PI / 180);
+    g.globalAlpha = +document.getElementById('fade').value / 100;
+    g.globalCompositeOperation = 'multiply';
+    g.drawImage(tat, -w/2, -h/2, w, h);
+    g.restore();
+  }
+}
+
+document.getElementById('photoFile').onchange = e => {
+  loadImg(e.target.files[0], i => {
+    pic = i;
+    c.height = Math.round(600 * i.height / i.width);
+    px = c.width / 2; py = c.height / 2;
+    draw();
+  });
+};
+
+document.getElementById('designFile').onchange = e => {
+  loadImg(e.target.files[0], i => { tat = i; draw(); });
+};
+
+document.getElementById('txt').oninput = e => {
+  const o = document.createElement('canvas');
+  o.width = 600; o.height = 200;
+  const t = o.getContext('2d');
+  t.font = 'italic bold 110px serif';
+  t.fillStyle = '#000';
+  t.textAlign = 'center';
+  t.textBaseline = 'middle';
+  t.fillText(e.target.value, 300, 100);
+  tat = o;
+  draw();
+};
+
+['size','rot','fade'].forEach(id => {
+  document.getElementById(id).oninput = draw;
+});
+
+let dragging = false;
+function spot(e){
+  const r = c.getBoundingClientRect();
+  px = (e.clientX - r.left) * c.width / r.width;
+  py = (e.clientY - r.top) * c.height / r.height;
+  draw();
+}
+c.onpointerdown = e => { dragging = true; spot(e); };
+c.onpointermove = e => { if (dragging) spot(e); };
+c.onpointerup = () => { dragging = false; };
+
+document.getElementById('save').onclick = () => {
+  c.toBlob(b => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = 'my-tattoo.png';
+    a.click();
+  });
+};
+</script>
+</body>
+</html>
